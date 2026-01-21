@@ -1,0 +1,15 @@
+# Same base as api, but different command
+FROM node:20-slim
+
+WORKDIR /app
+
+COPY package*.json ./
+
+RUN npm install
+
+COPY . .
+
+RUN npm run build
+
+# This is the key difference — runs the worker instead of http server
+CMD ["node", "dist/worker.js"]

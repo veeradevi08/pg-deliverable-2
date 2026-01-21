@@ -1,0 +1,85 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: pg_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: pg_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: pg_api
+    restart: always
+    ports:
+      - "${PORT}:8000"
+    environment:
+      - NODE_ENV=${NODE_ENV}
+      - PORT=8000
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://redis:6379
+      - TEST_MODE=${TEST_MODE}
+      - TEST_PROCESSING_DELAY=${TEST_PROCESSING_DELAY}
+      - TEST_PAYMENT_SUCCESS=${TEST_PAYMENT_SUCCESS}
+      - WEBHOOK_RETRY_INTERVALS_TEST=${WEBHOOK_RETRY_INTERVALS_TEST}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+
+  # Worker service (we'll add Dockerfile.worker later)
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.worker
+    container_name: pg_worker
+    restart: always
+    environment:
+      - NODE_ENV=${NODE_ENV}
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://redis:6379
+      - TEST_MODE=${TEST_MODE}
+      - TEST_PROCESSING_DELAY=${TEST_PROCESSING_DELAY}
+      - TEST_PAYMENT_SUCCESS=${TEST_PAYMENT_SUCCESS}
+      - WEBHOOK_RETRY_INTERVALS_TEST=${WEBHOOK_RETRY_INTERVALS_TEST}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+
+volumes:
+  postgres_data:

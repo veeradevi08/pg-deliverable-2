@@ -1,0 +1,30 @@
+# submission.yml — Automated Evaluation Config
+
+setup:
+  - command: cd backend && npm install
+    description: Install backend dependencies
+
+  - command: docker-compose up -d
+    description: Start Postgres, Redis, API, and worker services
+
+start:
+  - command: docker-compose up -d
+    description: Start all services (API on 8000, worker runs automatically)
+
+test:
+  - command: curl -f http://localhost:8000/health
+    description: Check API health endpoint
+
+  - command: curl -f -H "X-Api-Key: key_test_abc123" -H "X-Api-Secret: secret_test_xyz789" http://localhost:8000/api/v1/test-auth
+    description: Check auth middleware
+
+  - command: curl -f -X POST -H "X-Api-Key: key_test_abc123" -H "X-Api-Secret: secret_test_xyz789" -H "Content-Type: application/json" -d '{"order_id":"order_test","method":"upi","vpa":"test@upi"}' http://localhost:8000/api/v1/payments
+    description: Test payment creation
+
+verify:
+  - command: curl -f http://localhost:8000/api/v1/test/jobs/status
+    description: Check job queue status endpoint
+
+shutdown:
+  - command: docker-compose down
+    description: Stop all services
